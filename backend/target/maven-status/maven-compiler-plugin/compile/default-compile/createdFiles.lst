@@ -1,0 +1,7 @@
+id\simuji\api\ExamSessionRequest.class
+id\simuji\api\SimujiApplication.class
+id\simuji\api\HealthController.class
+id\simuji\api\QuestionRequest.class
+id\simuji\api\SessionStatusRequest.class
+id\simuji\api\QuestionController.class
+id\simuji\api\ExamSessionController.class
