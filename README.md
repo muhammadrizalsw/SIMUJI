@@ -29,33 +29,50 @@ cd backend
 mvn spring-boot:run
 ```
 
-Saat backend pertama kali berjalan, `schema.sql` membuat tabel `questions` dan `exam_sessions`, lalu menambahkan tiga contoh soal. Konfigurasi default memakai host `localhost`, port `3306`, user `root`, dan password kosong. Sesuaikan melalui environment variable `DB_URL`, `DB_USERNAME`, dan `DB_PASSWORD` jika konfigurasi Laragon berbeda.
+Saat backend pertama kali berjalan, `schema.sql` membuat tabel yang dibutuhkan. Backend juga menambahkan akun dosen demo dan tiga contoh soal jika bank soal akun tersebut masih kosong. Data lama yang belum memiliki pemilik dipindahkan ke akun dosen demo. Konfigurasi default memakai host `localhost`, port `3306`, user `root`, dan password kosong. Sesuaikan melalui environment variable `DB_URL`, `DB_USERNAME`, dan `DB_PASSWORD` jika konfigurasi Laragon berbeda.
 
 Endpoint `GET http://localhost:8080/api/health` memeriksa API sekaligus koneksi database.
 
-## Endpoint pengelolaan
+## Akun dan login
 
-- `GET /api/questions` — daftar soal
-- `GET /api/questions/{id}` — detail soal
-- `POST /api/questions` — tambah soal
-- `PUT /api/questions/{id}` — ubah soal
-- `DELETE /api/questions/{id}` — hapus soal
-- `GET /api/sessions` — daftar sesi
+Pilih **Masuk Dosen** atau **Masuk Mahasiswa** di beranda. Pengguna baru dapat memilih **Daftar akun** dan mendaftar sebagai dosen atau mahasiswa. Username/NIM harus unik; kata sandi minimal 8 karakter. Setiap dosen hanya melihat dan mengelola bank soal serta sesi miliknya.
+
+Akun dosen demo:
+
+| Peran | Username | Kata sandi |
+| --- | --- | --- |
+| Dosen | `dosen@simuji.local` | `Demo123!` |
+
+Tidak ada akun mahasiswa demo. Mahasiswa perlu mendaftar sendiri, lalu memasukkan token enam angka yang dibagikan dosen untuk bergabung ke sesi ujian. Mahasiswa dapat bergabung ke sesi dari dosen yang berbeda. Jawaban benar tidak dikirim ke halaman ujian mahasiswa.
+
+Dosen mengatur durasi setiap sesi antara 1–300 menit (default 60 menit). Waktu mulai saat mahasiswa pertama kali masuk dengan token; jawaban tersimpan otomatis dan dikumpulkan ketika waktu habis. Durasi tidak dapat diubah setelah peserta mulai ujian.
+
+Saat ujian, SIMUJI meminta mode layar penuh. Berpindah tab/minimize halaman ujian atau keluar dari layar penuh akan mengakhiri ujian dan mencatat pelanggaran pada sesi dosen. Catatan dapat dilihat lewat tombol **Pelanggaran** pada sesi. Pencatatan ini bergantung pada browser dan koneksi internet; SIMUJI tidak merekam layar, kamera, atau mikrofon dan tidak dapat mendeteksi kecurangan di luar halaman ujian.
+
+## Endpoint utama
+
+- `POST /api/auth/register` — daftar akun dosen atau mahasiswa
+- `POST /api/auth/login` — masuk
+- `GET /api/auth/me` — periksa sesi login
+- `POST /api/auth/logout` — keluar
+- `GET /api/questions` — daftar soal milik dosen yang masuk
+- `GET /api/questions/{id}` — detail soal milik dosen yang masuk
+- `POST /api/questions` — tambah soal ke bank soal dosen
+- `PUT /api/questions/{id}` — ubah soal milik dosen
+- `DELETE /api/questions/{id}` — hapus soal milik dosen yang belum dipakai sesi
+- `GET /api/sessions` — daftar sesi milik dosen yang masuk
 - `POST /api/sessions` — buat sesi dan token
-- `PUT /api/sessions/{id}` — ubah sesi
-- `PATCH /api/sessions/{id}/status` — buka/tutup sesi
-- `DELETE /api/sessions/{id}` — hapus sesi
+- `PUT /api/sessions/{id}` — ubah sesi milik dosen
+- `PATCH /api/sessions/{id}/status` — buka atau tutup sesi
+- `DELETE /api/sessions/{id}` — hapus sesi milik dosen
+- `POST /api/student/sessions/join` — mahasiswa bergabung dengan token sesi aktif
+- `GET /api/student/sessions` — daftar sesi yang diikuti mahasiswa
+- `GET /api/student/sessions/{id}/questions` — ambil soal setelah bergabung
+- `PUT /api/student/sessions/{id}/answers/{questionId}` — simpan jawaban saat mahasiswa mengerjakan
+- `POST /api/student/sessions/{id}/submit` — kirim jawaban ujian
+- `POST /api/student/sessions/{id}/violations` — catat pelanggaran dan akhiri ujian peserta
+- `GET /api/sessions/{id}/violations` — daftar pelanggaran untuk dosen pemilik sesi
 
-Form login saat ini hanya demonstrasi tampilan dan belum melakukan autentikasi. Endpoint CRUD juga belum dilindungi autentikasi, jadi gunakan hanya untuk pengembangan lokal, bukan deployment publik.
+Semua endpoint akun, soal, dan sesi selain health memerlukan sesi login yang sesuai peran. Dosen dapat memilih beberapa soal dari bank soalnya untuk satu sesi ujian; mahasiswa mengerjakan soal satu per satu, berpindah melalui navigasi nomor soal, lalu mengirim jawaban. Permintaan API lama yang mengirim `questionId` tunggal tetap didukung.
 
-## Login demo
-
-Pilih **Masuk Mahasiswa** atau **Masuk Dosen** di beranda, lalu gunakan contoh berikut:
-
-
-| Peran | Username / NIM | Password |
-|---|---|---|
-| Mahasiswa | `202401001` | `Demo123!` |
-| Dosen | `admin@simuji.local` | `Demo123!` |
-
-Akun tersebut hanya contoh untuk membuka tampilan dashboard demo. Form saat ini menerima teks apa pun yang tidak kosong; username dan password belum diverifikasi atau disimpan sebagai akun sungguhan.
+Catatan: halaman **Rekap nilai** masih belum terhubung ke perhitungan nilai. Jawaban dan pelanggaran tersimpan per sesi, tetapi hasil nilai belum ditampilkan di halaman tersebut.

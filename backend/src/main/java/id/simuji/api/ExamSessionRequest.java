@@ -1,6 +1,20 @@
 package id.simuji.api;
 
-public record ExamSessionRequest(String title, String course, Long questionId) {
+import java.util.List;
+
+public record ExamSessionRequest(String title, String course, List<Long> questionIds, Long questionId,
+        Integer durationMinutes) {
+
+    public List<Long> selectedQuestionIds() {
+        if (questionIds != null && !questionIds.isEmpty()) {
+            return questionIds;
+        }
+        return questionId == null ? List.of() : List.of(questionId);
+    }
+
+    public int selectedDurationMinutes() {
+        return durationMinutes == null ? 60 : durationMinutes;
+    }
 
     public void validate() {
         if (title == null || title.isBlank()) {
@@ -9,8 +23,15 @@ public record ExamSessionRequest(String title, String course, Long questionId) {
         if (course == null || course.isBlank()) {
             throw new IllegalArgumentException("Mata kuliah wajib diisi.");
         }
-        if (questionId == null || questionId < 1) {
-            throw new IllegalArgumentException("Bank soal wajib dipilih.");
+        List<Long> selectedIds = selectedQuestionIds();
+        if (selectedIds.isEmpty() || selectedIds.stream().anyMatch(id -> id == null || id < 1)) {
+            throw new IllegalArgumentException("Pilih minimal satu soal untuk sesi ujian.");
+        }
+        if (selectedIds.size() != selectedIds.stream().distinct().count()) {
+            throw new IllegalArgumentException("Soal yang sama tidak boleh dipilih lebih dari sekali.");
+        }
+        if (selectedDurationMinutes() < 1 || selectedDurationMinutes() > 300) {
+            throw new IllegalArgumentException("Durasi sesi harus antara 1 sampai 300 menit.");
         }
     }
 }
